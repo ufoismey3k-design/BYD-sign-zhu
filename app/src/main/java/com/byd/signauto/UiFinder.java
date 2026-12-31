@@ -52,8 +52,11 @@ public class UiFinder {
 
     /**
      * 找出「我的」页右上角的橙色签到胶囊。
-     * 真机实测（1080x2414）：中心约 (950, 357)，即 x≈0.88w、y≈0.148h，
-     * 尺寸约 130x55px。因此收紧到右上角并要求是小尺寸控件，避免命中顶部横幅文字或大容器。
+     * 真机实测（1080x2414）：
+     *   未签到 text="签到"    bounds=[876,305][1019,372] 中心(947,338)
+     *   已签到 text="已签到"  bounds=[845,305][1019,372] 中心(932,338)
+     * 即 x≈0.878w、y≈0.140h，尺寸约 174x67px。
+     * 收紧到右上角并要求是小尺寸控件，避免命中顶部横幅文字或大容器。
      */
     public static Hit findTopRight(String xml, int screenWidth, String... keywords) {
         List<Hit> hits = findByText(xml, keywords);
@@ -66,7 +69,8 @@ public class UiFinder {
             if (h.rect.width() > screenWidth * 0.45 || h.rect.height() > screenHeightEstimate * 0.10) continue;
             // 精确文案优先：「已签到」比泛词「签到」更可能是那个胶囊按钮
             int score = h.centerX;
-            if (h.text.equals("已签到") || h.text.equals("去签到") || h.text.equals("立即签到")) {
+            if (h.text.equals("签到") || h.text.equals("已签到")
+                    || h.text.equals("去签到") || h.text.equals("立即签到")) {
                 score += 100000;
             }
             if (score > bestScore) {

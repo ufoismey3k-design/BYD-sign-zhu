@@ -55,7 +55,7 @@ public class SignRunner {
 
         if (!RootShell.hasRoot()) {
             result.outcome = Outcome.FAILED;
-            result.detail = "无 root 权限";
+            result.detail = "无 root 权限（请在 Magisk 中给本 App 授权 su，或先运行一次 su 授权）";
             finish(ctx, prefs, result);
             return result;
         }
@@ -118,7 +118,7 @@ public class SignRunner {
             if (hit == null) sleep(1500);
         }
 
-        // 兜底：直接用真机实测的右上角胶囊坐标（1080x2414 下约 950,357）
+        // 兜底：真机实测胶囊中心 (947,338) / (932,338)，归一化 ≈ (0.878w, 0.140h)
         // 不再用「全页找任意签到文字」的兜底——那会误点顶部横幅文字。
         boolean usedFallback = false;
         int tx, ty;
@@ -127,60 +127,36 @@ public class SignRunner {
             ty = hit.centerY;
             prefs.addLog("找到签到入口 text=" + hit.text + " 坐标=(" + tx + "," + ty + ")");
         } else {
-            tx = (int) (w * 0.88);
-            ty = (int) (h * 0.148);
+            tx = (int) (w * 0.878);
+            ty = (int) (h * 0.140);
             usedFallback = true;
             prefs.addLog("UI树未定位到签到胶囊，使用实测坐标兜底=(" + tx + "," + ty + ")");
         }
 
-        // 3. 点击
+        // 3. 点击入口胶囊 —— 真机实测：点一下即打卡并弹出「签到成功」窗
         RootShell.Result tap = RootShell.exec("input tap " + tx + " " + ty, 10);
         prefs.addLog("tap exit=" + tap.exitCode + (usedFallback ? " [坐标兜底]" : ""));
         sleep(1200);
         RootShell.Result act = RootShell.exec(
-                "dumpsys activity activities | grep -m1 'mResumedActivity'", 10);
+                "dumpsys window | grep -i mCurrentFocus", 10);
         prefs.addLog("点击后前台=" + truncate(act.stdout, 160));
 
-        // 4. 等待进入签到页（仅点入口胶囊不会完成签到）
-        String signPageXml = null;
-        for (int i = 0; i < 10; i++) {
+        // 4. 等待 WebView 加载并校验（弹窗「签到成功」+ 日历「今日」格勾选）
+        UiVerifier.Result v = UiVerifier.waitAndVerify(18);
+
+        // 5. 兼容未来改版：若页面改成了「进签到页再点按钮」，在未确认时补找一次打卡按钮
+        if (v.status == UiVerifier.Status.UNKNOWN) {
             String xml = UiVerifier.dumpUi();
             if (UiVerifier.isSignPage(xml)) {
-                signPageXml = xml;
-                break;
-            }
-            sleep(1200);
-        }
-        if (signPageXml == null) {
-            result.outcome = Outcome.UNCONFIRMED;
-            result.detail = "点击入口后未进入签到页，无法签到";
-            prefs.addLog("[点击] " + result.detail);
-            return result;
-        }
-        prefs.addLog("[点击] 已进入签到页");
-        sleep(1200);
-        String stableXml = UiVerifier.dumpUi();
-        if (stableXml != null) signPageXml = stableXml;
-
-        // 5. 若今天已签到则无需再点；否则点页面里的「立即签到」按钮
-        UiVerifier.Result stage1 = new UiVerifier.Result();
-        UiVerifier.judgeXml(signPageXml, stage1);
-        UiVerifier.Result v;
-        if (stage1.status == UiVerifier.Status.SIGNED) {
-            prefs.addLog("[点击] 签到页显示今日已签，跳过打卡：" + stage1.detail);
-            v = stage1;
-        } else {
-            UiFinder.Hit action = UiFinder.findSignAction(signPageXml, h);
-            if (action == null) {
-                prefs.addLog("[点击] 签到页未找到「立即签到」按钮，" + stage1.detail);
-                v = stage1;
-            } else {
-                prefs.addLog("[点击] 找到打卡按钮 text=" + action.text
-                        + " 坐标=(" + action.centerX + "," + action.centerY + ")");
-                RootShell.Result tap2 = RootShell.exec(
-                        "input tap " + action.centerX + " " + action.centerY, 10);
-                prefs.addLog("[点击] 打卡 tap exit=" + tap2.exitCode);
-                v = UiVerifier.waitAndVerify(18);
+                UiFinder.Hit action = UiFinder.findSignAction(xml, h);
+                if (action != null) {
+                    prefs.addLog("[点击] 补点打卡按钮 text=" + action.text
+                            + " 坐标=(" + action.centerX + "," + action.centerY + ")");
+                    RootShell.Result tap2 = RootShell.exec(
+                            "input tap " + action.centerX + " " + action.centerY, 10);
+                    prefs.addLog("[点击] 补点 tap exit=" + tap2.exitCode);
+                    v = UiVerifier.waitAndVerify(12);
+                }
             }
         }
         prefs.addLog("[点击] 校验：" + v.status + " " + v.detail + " len=" + v.uiLength);
