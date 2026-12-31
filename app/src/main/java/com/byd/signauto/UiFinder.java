@@ -50,15 +50,20 @@ public class UiFinder {
         return out;
     }
 
-    /** 找出第一个命中关键词、且位于屏幕右上区域的节点（首页「已签到」按钮） */
+    /**
+     * 找出「我的」页右上角的橙色签到胶囊。
+     * 真机实测（1080x2414）：中心约 (950, 357)，即 x≈0.88w、y≈0.148h，
+     * 尺寸约 130x55px。因此收紧到右上角并要求是小尺寸控件，避免命中顶部横幅文字或大容器。
+     */
     public static Hit findTopRight(String xml, int screenWidth, String... keywords) {
         List<Hit> hits = findByText(xml, keywords);
         Hit best = null;
         int bestScore = Integer.MIN_VALUE;
         for (Hit h : hits) {
-            // 右上角 = x 大于屏幕 55%，y 在顶部 25% 内
-            if (h.centerX < screenWidth * 0.55) continue;
-            if (h.centerY > screenHeightEstimate * 0.25) continue;
+            if (h.centerX < screenWidth * 0.70) continue;
+            if (h.centerY < screenHeightEstimate * 0.06 || h.centerY > screenHeightEstimate * 0.24) continue;
+            // 排除整页/大卡片容器，胶囊是很小的控件
+            if (h.rect.width() > screenWidth * 0.45 || h.rect.height() > screenHeightEstimate * 0.10) continue;
             // 精确文案优先：「已签到」比泛词「签到」更可能是那个胶囊按钮
             int score = h.centerX;
             if (h.text.equals("已签到") || h.text.equals("去签到") || h.text.equals("立即签到")) {

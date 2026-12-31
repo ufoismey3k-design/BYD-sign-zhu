@@ -36,13 +36,21 @@ public class UiVerifier {
             "bounds=\"\\[(-?\\d+),(-?\\d+)\\]\\[(-?\\d+),(-?\\d+)\\]\"");
     private static final Pattern TEXT = Pattern.compile("text=\"([^\"]*)\"");
 
-    /** 已签到的正向关键词（海洋网/王朝网通用） */
+    /**
+     * 已签到的正向关键词。
+     * 注意：绝不能把裸「已签到」放进来！「我的」页右上角的橙色「已签到」胶囊
+     * 是签到入口按钮，无论今天是否已签都显示这四个字，命中它会造成假成功。
+     */
     private static final String[] DONE_KW = {
-            "今日已签到", "已签到", "签到成功", "已经连续签到", "已连续签到", "积分 +1", "积分+1"
+            "今日已签到", "签到成功", "已经连续签到", "已连续签到", "签到成功!", "签到成功！"
     };
     /** 未签到的关键词 */
     private static final String[] TODO_KW = {
-            "立即签到", "去签到", "点击签到", "未签到", "去签到领积分"
+            "立即签到", "去签到", "点击签到", "未签到", "去签到领积分", "待签到"
+    };
+    /** 签到中心页才有的特征，用来确认确实从「我的」页跳进了签到页 */
+    private static final String[] SIGN_PAGE_KW = {
+            "签到中心", "签到日历", "连续签到", "今日签到", "签到领积分", "本月签到", "每日签到记录"
     };
 
     /** 单次 dump 并判定 */
@@ -86,31 +94,34 @@ public class UiVerifier {
     }
 
     private static Status judge(String xml, Result res) {
-        // 1. 关键词兜底
+        Boolean calendarDone = checkCalendar(xml);
         boolean doneKw = containsAny(xml, DONE_KW);
         boolean todoKw = containsAny(xml, TODO_KW);
+        boolean onSignPage = calendarDone != null || containsAny(xml, SIGN_PAGE_KW);
 
-        // 2. 日历「今日」格判定（更硬）
-        Boolean calendarDone = checkCalendar(xml);
+        // 硬门槛：没进签到页就绝不可能判成功。
+        // 「我的」页右上角那个橙色「已签到」是入口按钮，不能当完成证据。
+        if (!onSignPage) {
+            res.detail = "未进入签到页（仍在「我的」页或其它页面，len=" + xml.length() + "）";
+            return Status.UNKNOWN;
+        }
 
-        if (calendarDone != null) {
-            if (calendarDone) {
-                res.detail = "日历今日已勾选";
-                return Status.SIGNED;
-            } else {
-                res.detail = "日历今日未勾选";
-                return Status.TODO;
-            }
-        }
-        if (doneKw) {
-            res.detail = "关键词命中已签到文案";
-            return Status.SIGNED;
-        }
+        // 待签到文案优先于正向关键词（避免「签到中心」里的说明文字干扰）
         if (todoKw) {
-            res.detail = "关键词命中待签到文案";
+            res.detail = "页面显示待签到文案";
             return Status.TODO;
         }
-        res.detail = "未确认（无关键词命中 len=" + xml.length() + "）";
+        if (calendarDone != null && calendarDone) {
+            res.detail = "日历今日已勾选";
+            return Status.SIGNED;
+        }
+        if (doneKw) {
+            res.detail = "签到页明确显示已签到文案";
+            return Status.SIGNED;
+        }
+        // 日历没检测到勾，但也没有明确待签到文案：
+        // 可能是勾由图标字体/图片绘制而 uiautomator 看不到，宁可报「未确认」也不谎报成功。
+        res.detail = "已在签到页，但今日是否签到无法确认（无明确勾或结果文案）";
         return Status.UNKNOWN;
     }
 

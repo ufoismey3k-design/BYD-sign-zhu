@@ -40,10 +40,9 @@ public class SignRunner {
     private static final String BYD_PKG = "com.byd.aeri.caranywhere";
 
     /**
-     * 签到按钮的候选文案。
-     * 已签到：橙色胶囊显示「已签到」；
-     * 未签到：官方未明确，可能显示「签到」「去签到」「立即签到」等；
-     * 全部纳入候选，命中哪个都点它——点击动作是同一个。
+     * 「我的」页右上角橙色签到入口的候选文案。
+     * 注意：这个胶囊上的「已签到」是入口标签，不是「今日已完成」的状态证明，
+     * 因此它只能用于定位点击目标，不能作为签到成功的判据（见 UiVerifier）。
      */
     private static final String[] SIGN_BUTTON_KW = {
             "已签到", "去签到", "立即签到", "每日签到", "签到"
@@ -107,31 +106,40 @@ public class SignRunner {
         // 1.5 切到「我的」页签（首页右上角的「已签到」按钮在「我的」页）
         switchToMineTab(ctx, prefs);
 
-        // 2. 轮询找「已签到」按钮
+        // 2. 轮询找右上角签到胶囊
+        int w = getScreenWidth(ctx);
+        int h = getScreenHeight(ctx);
         UiFinder.Hit hit = null;
         for (int i = 0; i < 8 && hit == null; i++) {
             String xml = UiVerifier.dumpUi();
             if (xml != null) {
-                hit = UiFinder.findTopRight(xml, getScreenWidth(ctx), SIGN_BUTTON_KW);
-                if (hit == null) {
-                    hit = findSignButtonAnywhere(xml, getScreenHeight(ctx));
-                }
+                hit = UiFinder.findTopRight(xml, w, SIGN_BUTTON_KW);
             }
             if (hit == null) sleep(1500);
         }
 
-        if (hit == null) {
-            result.outcome = Outcome.FAILED;
-            result.detail = "未找到「已签到」按钮（App 可能未登录或页面已改版）";
-            prefs.addLog("未找到签到按钮");
-            return result;
+        // 兜底：直接用真机实测的右上角胶囊坐标（1080x2414 下约 950,357）
+        // 不再用「全页找任意签到文字」的兜底——那会误点顶部横幅文字。
+        boolean usedFallback = false;
+        int tx, ty;
+        if (hit != null) {
+            tx = hit.centerX;
+            ty = hit.centerY;
+            prefs.addLog("找到签到入口 text=" + hit.text + " 坐标=(" + tx + "," + ty + ")");
+        } else {
+            tx = (int) (w * 0.88);
+            ty = (int) (h * 0.148);
+            usedFallback = true;
+            prefs.addLog("UI树未定位到签到胶囊，使用实测坐标兜底=(" + tx + "," + ty + ")");
         }
 
-        prefs.addLog("找到按钮 text=" + hit.text + " 坐标=(" + hit.centerX + "," + hit.centerY + ")");
-
         // 3. 点击
-        RootShell.Result tap = RootShell.exec("input tap " + hit.centerX + " " + hit.centerY, 10);
-        prefs.addLog("tap exit=" + tap.exitCode);
+        RootShell.Result tap = RootShell.exec("input tap " + tx + " " + ty, 10);
+        prefs.addLog("tap exit=" + tap.exitCode + (usedFallback ? " [坐标兜底]" : ""));
+        sleep(1200);
+        RootShell.Result act = RootShell.exec(
+                "dumpsys activity activities | grep -m1 'mResumedActivity'", 10);
+        prefs.addLog("点击后前台=" + truncate(act.stdout, 160));
 
         // 4. 校验签到结果
         UiVerifier.Result v = UiVerifier.waitAndVerify(18);
@@ -194,19 +202,6 @@ public class SignRunner {
         }
         prefs.addLog("解析启动Activity失败，使用 monkey 兜底");
         return null;
-    }
-
-    /**
-     * 在整页里找签到按钮：排除底部导航栏（屏幕最下方 15%）。
-     */
-    private static UiFinder.Hit findSignButtonAnywhere(String xml, int screenHeight) {
-        List<UiFinder.Hit> hits = UiFinder.findByText(xml, SIGN_BUTTON_KW);
-        UiFinder.Hit best = null;
-        for (UiFinder.Hit hit : hits) {
-            if (hit.centerY > screenHeight * 0.85) continue;
-            if (best == null || hit.centerY < best.centerY) best = hit;
-        }
-        return best;
     }
 
     /** 用 URI 拉起签到页 */
