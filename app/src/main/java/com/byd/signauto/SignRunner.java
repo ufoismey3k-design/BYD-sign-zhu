@@ -118,6 +118,15 @@ public class SignRunner {
             if (hit == null) sleep(1500);
         }
 
+        // 真机实测：未签到时胶囊为「签到」，已签到时为「已签到」。
+        // 若已是「已签到」，跳过点击与 WebView 加载，省约 5 秒。
+        if (hit != null && "已签到".equals(hit.text)) {
+            prefs.addLog("签到入口显示「已签到」，今日已签，跳过点击");
+            result.outcome = Outcome.SUCCESS;
+            result.detail = "入口显示已签到，无需重复打卡";
+            return result;
+        }
+
         // 兜底：真机实测胶囊中心 (947,338) / (932,338)，归一化 ≈ (0.878w, 0.140h)
         // 不再用「全页找任意签到文字」的兜底——那会误点顶部横幅文字。
         boolean usedFallback = false;
@@ -272,6 +281,7 @@ public class SignRunner {
             case "manual": return "手动";
             case "unlock": return "解锁";
             case "boot": return "开机";
+            case "retry": return "重试";
             default: return source;
         }
     }

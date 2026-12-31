@@ -24,6 +24,8 @@ public class Prefs {
     private static final String KEY_LAST_DAY = "last_success_day";
     private static final String KEY_LOG = "log";
     private static final String KEY_LEGACY_URI_CLEARED = "legacy_uri_cleared";
+    private static final String KEY_V15_MIGRATED = "v15_migrated";
+    private static final String KEY_SCREEN_OFF = "screen_off_after";
 
     private static final int MAX_HISTORY = 40;
 
@@ -68,15 +70,37 @@ public class Prefs {
     }
 
     public int getHour() {
-        return sp.getInt(KEY_HOUR, 7);
+        return sp.getInt(KEY_HOUR, 0);
     }
 
     public int getMinute() {
-        return sp.getInt(KEY_MINUTE, 30);
+        return sp.getInt(KEY_MINUTE, 5);
     }
 
     public void setTime(int hour, int minute) {
         sp.edit().putInt(KEY_HOUR, hour).putInt(KEY_MINUTE, minute).apply();
+    }
+
+    /** 自动执行成功后是否熄屏（默认开） */
+    public boolean isScreenOffAfter() {
+        return sp.getBoolean(KEY_SCREEN_OFF, true);
+    }
+
+    public void setScreenOffAfter(boolean off) {
+        sp.edit().putBoolean(KEY_SCREEN_OFF, off).apply();
+    }
+
+    /**
+     * v1.5 一次性迁移：把旧默认 07:30 调整为 00:05（0 点后状态重置，避开白天用机）。
+     * 用户手动改过的时间不动。
+     */
+    public void migrateToV15() {
+        if (sp.getBoolean(KEY_V15_MIGRATED, false)) return;
+        if (getHour() == 7 && getMinute() == 30) {
+            setTime(0, 5);
+            addLog("默认签到时间已调整为 00:05");
+        }
+        sp.edit().putBoolean(KEY_V15_MIGRATED, true).apply();
     }
 
     /** 今天是否已经签到成功 */

@@ -27,7 +27,7 @@ public class MainActivity extends AppCompatActivity {
 
     private Prefs prefs;
     private TextView tvEnv, tvEnvDetail, tvHistory, tvLog, tvMode;
-    private Switch switchAuto, switchUseUri;
+    private Switch switchAuto, switchUseUri, switchScreenOff;
     private Button btnPickTime, btnSignNow, btnExtract, btnSaveUri;
     private EditText etUri;
 
@@ -47,6 +47,7 @@ public class MainActivity extends AppCompatActivity {
         tvMode = findViewById(R.id.tvMode);
         switchAuto = findViewById(R.id.switchAuto);
         switchUseUri = findViewById(R.id.switchUseUri);
+        switchScreenOff = findViewById(R.id.switchScreenOff);
         btnPickTime = findViewById(R.id.btnPickTime);
         btnSignNow = findViewById(R.id.btnSignNow);
         btnExtract = findViewById(R.id.btnExtract);
@@ -57,11 +58,22 @@ public class MainActivity extends AppCompatActivity {
 
         // v1.0 遗留的 URI 是错的（抓成了车辆定位），升级时清掉一次
         clearLegacyBadUriOnce();
+        prefs.migrateToV15();
+        // 时间迁移后重排闹钟，确保升级用户立即使用 00:05
+        if (prefs.isAutoEnabled()) {
+            Scheduler.schedule(this);
+        }
 
         etUri.setText(prefs.getUri());
         updateTimeLabel();
         switchAuto.setChecked(prefs.isAutoEnabled());
         switchUseUri.setChecked(prefs.isUseUri());
+        switchScreenOff.setChecked(prefs.isScreenOffAfter());
+
+        switchScreenOff.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            prefs.setScreenOffAfter(isChecked);
+            prefs.addLog(isChecked ? "已开启成功后自动熄屏" : "已关闭成功后自动熄屏");
+        });
 
         switchUseUri.setOnCheckedChangeListener((buttonView, isChecked) -> {
             prefs.setUseUri(isChecked);

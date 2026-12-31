@@ -10,8 +10,8 @@ android {
         applicationId = "com.byd.signauto"
         minSdk = 26
         targetSdk = 34
-        versionCode = 5
-        versionName = "1.4.0"
+        versionCode = 6
+        versionName = "1.5.0"
     }
 
     // 签名配置从环境变量或 local.properties 读取，绝不写进版本库。
