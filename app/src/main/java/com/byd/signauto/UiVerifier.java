@@ -62,8 +62,18 @@ public class UiVerifier {
             res.detail = "dump 为空";
             return res;
         }
-        res.status = judge(xml, res);
+        res.status = judgeXml(xml, res);
         return res;
+    }
+
+    /** 直接对已有的 UI 树做判定 */
+    public static Status judgeXml(String xml, Result res) {
+        return judge(xml, res);
+    }
+
+    /** 当前 UI 树是否属于签到页 */
+    public static boolean isSignPage(String xml) {
+        return xml != null && (checkCalendar(xml) != null || containsAny(xml, SIGN_PAGE_KW));
     }
 
     /**

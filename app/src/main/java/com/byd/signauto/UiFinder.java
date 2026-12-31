@@ -116,6 +116,49 @@ public class UiFinder {
         return best != null ? best : target;
     }
 
+    /**
+     * 在签到页里找「立即签到 / 去签到」这类真正执行打卡的按钮。
+     * 排除「已签到」「签到中心」等状态/标题文案，且限定在页面中部，
+     * 避免误点顶部返回栏或底部导航。
+     */
+    public static Hit findSignAction(String xml, int screenHeight) {
+        if (xml == null || xml.isEmpty()) return null;
+        String[] actionKw = {"立即签到", "去签到", "点击签到", "签到领积分", "签到"};
+        String[] excludeKw = {"已签到", "签到中心", "签到日历", "连续签到", "每日签到", "签到记录", "签到规则"};
+
+        Hit best = null;
+        int bestScore = Integer.MIN_VALUE;
+        Matcher m = NODE.matcher(xml);
+        while (m.find()) {
+            String n = m.group();
+            String t = textOf(n);
+            if (t.isEmpty()) continue;
+            if (containsAny(t, excludeKw)) continue;
+            boolean matched = false;
+            for (String kw : actionKw) {
+                if (t.contains(kw)) { matched = true; break; }
+            }
+            if (!matched) continue;
+            Hit h = toHit(n, t);
+            if (h == null) continue;
+            if (h.centerY < screenHeight * 0.22 || h.centerY > screenHeight * 0.90) continue;
+            if (h.rect.width() > 0 || h.rect.height() > 0) {
+                // 优先 clickable、其次精确短文案（大按钮通常文字就是「立即签到」）
+                int score = (h.clickable ? 1000 : 0) + (t.length() <= 6 ? 500 : 0) - t.length();
+                if (score > bestScore) {
+                    bestScore = score;
+                    best = h;
+                }
+            }
+        }
+        return best;
+    }
+
+    private static boolean containsAny(String s, String[] kws) {
+        for (String kw : kws) if (s.contains(kw)) return true;
+        return false;
+    }
+
     /** 页面上是否出现某段文本 */
     public static boolean containsText(String xml, String... keywords) {
         if (xml == null) return false;

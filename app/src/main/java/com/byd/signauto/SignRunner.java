@@ -141,8 +141,48 @@ public class SignRunner {
                 "dumpsys activity activities | grep -m1 'mResumedActivity'", 10);
         prefs.addLog("点击后前台=" + truncate(act.stdout, 160));
 
-        // 4. 校验签到结果
-        UiVerifier.Result v = UiVerifier.waitAndVerify(18);
+        // 4. 等待进入签到页（仅点入口胶囊不会完成签到）
+        String signPageXml = null;
+        for (int i = 0; i < 10; i++) {
+            String xml = UiVerifier.dumpUi();
+            if (UiVerifier.isSignPage(xml)) {
+                signPageXml = xml;
+                break;
+            }
+            sleep(1200);
+        }
+        if (signPageXml == null) {
+            result.outcome = Outcome.UNCONFIRMED;
+            result.detail = "点击入口后未进入签到页，无法签到";
+            prefs.addLog("[点击] " + result.detail);
+            return result;
+        }
+        prefs.addLog("[点击] 已进入签到页");
+        sleep(1200);
+        String stableXml = UiVerifier.dumpUi();
+        if (stableXml != null) signPageXml = stableXml;
+
+        // 5. 若今天已签到则无需再点；否则点页面里的「立即签到」按钮
+        UiVerifier.Result stage1 = new UiVerifier.Result();
+        UiVerifier.judgeXml(signPageXml, stage1);
+        UiVerifier.Result v;
+        if (stage1.status == UiVerifier.Status.SIGNED) {
+            prefs.addLog("[点击] 签到页显示今日已签，跳过打卡：" + stage1.detail);
+            v = stage1;
+        } else {
+            UiFinder.Hit action = UiFinder.findSignAction(signPageXml, h);
+            if (action == null) {
+                prefs.addLog("[点击] 签到页未找到「立即签到」按钮，" + stage1.detail);
+                v = stage1;
+            } else {
+                prefs.addLog("[点击] 找到打卡按钮 text=" + action.text
+                        + " 坐标=(" + action.centerX + "," + action.centerY + ")");
+                RootShell.Result tap2 = RootShell.exec(
+                        "input tap " + action.centerX + " " + action.centerY, 10);
+                prefs.addLog("[点击] 打卡 tap exit=" + tap2.exitCode);
+                v = UiVerifier.waitAndVerify(18);
+            }
+        }
         prefs.addLog("[点击] 校验：" + v.status + " " + v.detail + " len=" + v.uiLength);
         result.outcome = fromVerify(v, result);
         result.detail = "[点击] " + result.detail;
