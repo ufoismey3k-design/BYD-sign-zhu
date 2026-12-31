@@ -1,0 +1,8 @@
+# 把本文件复制为 local.properties，填入你自己的签名信息（local.properties 已被 .gitignore 忽略）
+# 或者用环境变量：BYD_SIGN_KEYSTORE / BYD_SIGN_STORE_PASSWORD / BYD_SIGN_KEY_ALIAS / BYD_SIGN_KEY_PASSWORD
+# 不填也没关系 —— 会编出未签名的 release APK，可用 apksigner 自行签名。
+
+BYD_SIGN_KEYSTORE=keystore/your-release.jks
+BYD_SIGN_STORE_PASSWORD=change-me
+BYD_SIGN_KEY_ALIAS=your-alias
+BYD_SIGN_KEY_PASSWORD=change-me

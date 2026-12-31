@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">比亚迪签到</string>
+    <string name="channel_name">签到提醒</string>
+    <string name="channel_desc">比亚迪每日签到执行结果通知</string>
+</resources>
