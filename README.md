@@ -44,7 +44,7 @@
 
 ## 构建
 
-需要 JDK 17+、Android SDK（platform 34、build-tools 34.0.0）。
+需要 JDK 21、Android SDK（platform 34、build-tools 34.0.0）。
 
 ```bash
 # 1) 签名（可选）—— 不配置也能编出未签名的 release APK
@@ -60,6 +60,8 @@ cp local.properties.example local.properties
 ```
 
 `local.properties`、`*.jks`、`*.keystore` 都已在 `.gitignore` 中，不会被提交。
+
+GitHub Actions：推送 `v*` tag 或手动触发会构建 release APK 并上传为 Artifact；正式 Release 由维护者手动上传已签名 APK（除非配置了签名 Secrets），避免误发未签名包。
 
 ## 项目结构
 
